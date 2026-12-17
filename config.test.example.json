@@ -1,0 +1,46 @@
+{
+  "_readme": [
+    "Config for running the bot against a TEST Discord server. Copy to config.json (back up the real one first),",
+    "replace every 0 with an ID from the test server (Developer Mode -> right click -> Copy ID), and use a test bot",
+    "token in token.txt. Never run this alongside the production bot with the production token.",
+    "Several channels can point at the same test channel, e.g. one #bot-log for staff_botspam, member_log, text_log.",
+    "Hardcoded production IDs that will NOT match a test server:",
+    "- officer/admin/developer-only bot commands check role IDs 1050188024287338567, 873734392458145912 and",
+    "  809567701735440469 (commands.has_any_role), so those commands won't run there; the website and API use the",
+    "  roles below instead",
+    "- modules/CampaignActionRequest.py (Google Form requests) only listens in channel 955932420262232065",
+    "- some message strings mention production channels like <#823698349243760670>"
+  ],
+
+  "prefix": "?",
+  "status": "testing",
+  "server": 0,
+  "database_file": "test.db",
+  "verified_regex": "^([A-Z][a-z]*)+(([']?|[ ]?|[-]?)[A-z])*[ ][A-Z]([-][A-Z])?$",
+
+  "officer_role": 0,
+  "admin_role": 0,
+  "developer_role": 0,
+  "dm_role": 0,
+  "player_role": 0,
+  "member_role": 0,
+  "guest_role": 0,
+  "verified_role": 0,
+  "banned_player_role": 0,
+  "banned_dm_role": 0,
+  "new_campaign_role": 0,
+
+  "staff_botspam": 0,
+  "campaign_action_channel": 0,
+  "dm_receipts": 0,
+  "applications_channel": 0,
+  "player-sign-up": 0,
+  "notification_channel": 0,
+  "status_channel": 0,
+  "verification_channel": 0,
+  "warnings_channel": 0,
+  "receipt_channel": 0,
+  "player_logs": 0,
+  "member_log": 0,
+  "text_log": 0
+}

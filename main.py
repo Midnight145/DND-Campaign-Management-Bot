@@ -10,7 +10,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from DNDBot import DNDBot
-from modules.api import api
+from modules.api import api, actions
 from modules.errorhandler import TracebackHandler
 from fastapi import status
 from fastapi import Request
@@ -23,7 +23,11 @@ def dict_factory(cursor, row):
     return d
 
 
-app = FastAPI()
+app = FastAPI(
+    docs_url=None,      # Disables /docs^M
+    redoc_url=None,     # Disables /redoc^M
+    openapi_url=None    # Disables /openapi.json^M
+)
 app.include_router(api.router)
 with open('config.json') as config_file:
     config = json.load(config_file)
@@ -54,6 +58,8 @@ db.execute("CREATE TABLE IF NOT EXISTS campaigns (id INTEGER PRIMARY KEY, name T
            "category INTEGER, information_channel INTEGER, min_players INTEGER, max_players INTEGER, current_players "
            "INTEGER, status_message INTEGER)")
 db.execute("CREATE TABLE IF NOT EXISTS warns (id INTEGER PRIMARY KEY, member INTEGER, reason TEXT)")
+db.execute(actions.CREATE_REQUESTS_TABLE)
+db.execute(actions.CREATE_HISTORY_TABLE)
 connection.commit()
 
 intents = discord.Intents.all()

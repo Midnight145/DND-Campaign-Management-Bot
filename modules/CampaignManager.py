@@ -266,7 +266,7 @@ class CampaignManager(commands.Cog):
             self.bot.connection.commit()
             await channel.send(f"Campaign {campaign.name} {'un' if status == 0 else ''}locked.")
             if (member := channel.guild.get_member(campaign.dm)) != None:
-                to_send = getattr(Confirmation, "CONFIRM_DM_CAMPAIGN_" + "LOCK" if status else "UNLOCK").value
+                to_send = getattr(Confirmation, "CONFIRM_DM_CAMPAIGN_" + ("LOCK" if status else "UNLOCK")).value.format(member=member, campaign=campaign)
                 await self.bot.try_send_message(member, channel, to_send)
         else:
             print(f"Error {'un' if status == 0 else ''}locking campaign")

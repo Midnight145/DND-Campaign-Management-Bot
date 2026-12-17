@@ -6,3 +6,5 @@ config.json
 venv/
 backups/
 .venv/
+.pytest_cache/
+*.db-journal

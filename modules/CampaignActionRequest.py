@@ -29,7 +29,7 @@ class CampaignActionRequest(commands.Cog):
 
     @commands.Cog.listener()
     async def on_raw_reaction_add(self, payload: discord.RawReactionActionEvent):
-        if payload.channel_id != 955932420262232065:
+        if payload.channel_id != 955932420262232065 or payload.user_id == self.bot.user.id:
             return
         channel = self.bot.get_channel(payload.channel_id)
         message = await channel.fetch_message(payload.message_id)
@@ -39,8 +39,9 @@ class CampaignActionRequest(commands.Cog):
         if not embed.title.startswith("Campaign Action Request"):
             return
         roles = [self.bot.config["admin_role"], self.bot.config["developer_role"]]
-        if payload.emoji != "✅" or not any(role in [role.id for role in payload.member.roles] for role in roles):
+        if payload.emoji.name != "✅" or not any(role in [role.id for role in payload.member.roles] for role in roles):
             await message.remove_reaction(payload.emoji, payload.member)
+            return
 
         first, last = embed.fields[0].value, embed.fields[1].value
         discord_user = embed.fields[2].value
@@ -107,7 +108,6 @@ class ActionHandler:
     async def end(bot: 'DNDBot', channel: discord.TextChannel, campaign: CampaignInfo, member: discord.Member, reason = "DM's request") -> bool:
         try:
             await bot.CampaignManager.delete_campaign(channel, campaign, reason)
-            campaign = bot.CampaignSQLHelper.select_campaign(channel, campaign)
             dm = channel.guild.get_member(campaign.dm)
             await dm.send(f"This is a notification that your request to end a campaign has been processed. The "
                           f"campaign will be deleted and the players will be notified. Campaign: {campaign.name}.")
@@ -120,11 +120,11 @@ class ActionHandler:
     @staticmethod
     @dm_check
     async def pause(bot: 'DNDBot', channel: discord.TextChannel, campaign: CampaignInfo, member: discord.Member) -> bool:
-        campaign_info = bot.CampaignSQLHelper.select_campaign(campaign)
+        campaign_info = bot.CampaignSQLHelper.select_campaign(campaign.id)
         category: discord.CategoryChannel = channel.guild.get_channel(campaign_info.category)
         campaign_role = channel.guild.get_role(campaign_info.role)
 
-        commit = await bot.CampaignSQLHelper.pause_campaign(campaign)
+        commit = bot.CampaignSQLHelper.pause_campaign(campaign)
         if commit:
             for i in category.channels:
                 await i.set_permissions(campaign_role, send_messages=False)
@@ -151,11 +151,11 @@ class ActionHandler:
     @staticmethod
     @dm_check
     async def resume(bot: 'DNDBot', channel: discord.TextChannel, campaign: CampaignInfo, member: discord.Member) -> bool:
-        campaign_info = bot.CampaignSQLHelper.select_campaign(campaign)
+        campaign_info = bot.CampaignSQLHelper.select_campaign(campaign.id)
         category: discord.CategoryChannel = channel.guild.get_channel(campaign_info.category)
         campaign_role = channel.guild.get_role(campaign_info.role)
 
-        commit = await bot.CampaignSQLHelper.resume_campaign(campaign)
+        commit = bot.CampaignSQLHelper.resume_campaign(campaign)
         if commit:
             for i in category.channels:
                 await i.set_permissions(campaign_role, send_messages=True)
@@ -178,7 +178,7 @@ class ActionHandler:
     async def lock(bot: 'DNDBot', channel: discord.TextChannel, campaign: CampaignInfo, member: discord.Member) -> bool:
         try:
             await bot.CampaignManager.update_lock_status(channel, campaign.id, 1)
-            campaign_info = bot.CampaignSQLHelper.select_campaign(channel, campaign)
+            campaign_info = bot.CampaignSQLHelper.select_campaign(campaign.id)
             dm = channel.guild.get_member(campaign_info.dm)
             await dm.send(f"This is a notification that your request to lock a campaign has been processed. New "
                           f"players will not be able to apply until the campaign has been unlocked. "
@@ -193,7 +193,7 @@ class ActionHandler:
     async def unlock(bot: 'DNDBot', channel: discord.TextChannel, campaign: CampaignInfo, member: discord.Member) -> bool:
         try:
             await bot.CampaignManager.update_lock_status(channel, campaign.id, 0)
-            campaign_info = bot.CampaignSQLHelper.select_campaign(channel, campaign)
+            campaign_info = bot.CampaignSQLHelper.select_campaign(campaign.id)
             dm = channel.guild.get_member(campaign_info.dm)
             await dm.send(f"This is a notification that your request to unlock a campaign has been processed. New "
                           f"players will be able to apply for the campaign. Campaign: {campaign_info.name}.")
@@ -207,7 +207,7 @@ class ActionHandler:
     async def update(bot: 'DNDBot', channel: discord.TextChannel, campaign: CampaignInfo, member: discord.Member, amnt: int) -> bool:
         try:
             await bot.CampaignPlayerManager.set_max_player_count(channel, int(campaign.id), amnt)
-            campaign_info = bot.CampaignSQLHelper.select_campaign(channel, campaign)
+            campaign_info = bot.CampaignSQLHelper.select_campaign(campaign.id)
             dm = channel.guild.get_member(campaign_info.dm)
             await dm.send(f"This is a notification that your request to update the max player count for a campaign has "
                           f"been processed. Campaign: {campaign_info.name}.")

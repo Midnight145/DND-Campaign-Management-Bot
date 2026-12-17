@@ -6,3 +6,5 @@ uvicorn
 discord>=2.2
 pydantic>=2.6
 pytz>=2024.1
+pytest
+httpx

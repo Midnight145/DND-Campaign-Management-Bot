@@ -125,14 +125,34 @@ class CampaignAction(enum.Enum):
 
 
 class CampaignActionRequest(BaseModel):
-    first_name: str
-    last_name: str
-    id: int
+    """
+    A request for a campaign action that needs officer approval. When the caller is authenticated with a Discord
+    token, the requester is taken from the token and id/first_name/last_name/campaign_name are ignored.
+    """
     action: CampaignAction
-    reasons: typing.Optional[list[str]]
-    elaboration: typing.Optional[str]
-    new_player_count: typing.Optional[int]
-    campaign_name: str
+    first_name: typing.Optional[str] = ""
+    last_name: typing.Optional[str] = ""
+    id: typing.Optional[int] = None
+    reasons: typing.Optional[list[str]] = None
+    elaboration: typing.Optional[str] = None
+    new_player_count: typing.Optional[int] = None
+    campaign_name: typing.Optional[str] = ""
+
+
+class CampaignManageRequest(BaseModel):
+    """Body for officer actions that apply immediately"""
+    reason: typing.Optional[str] = None
+    new_player_count: typing.Optional[int] = None
+
+
+class CampaignFieldUpdate(BaseModel):
+    """Body for editing campaign fields; keys must be in actions.EDITABLE_FIELDS"""
+    fields: dict[str, typing.Union[str, int]]
+
+
+class PlayerAddRequest(BaseModel):
+    """Adds a player, ignoring max players if force is set"""
+    force: bool = False
 
 
 class UserCreationRequest(BaseModel):
