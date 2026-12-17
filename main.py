@@ -23,7 +23,11 @@ def dict_factory(cursor, row):
     return d
 
 
-app = FastAPI()
+app = FastAPI(
+    docs_url=None,      # Disables /docs^M
+    redoc_url=None,     # Disables /redoc^M
+    openapi_url=None    # Disables /openapi.json^M
+)
 app.include_router(api.router)
 with open('config.json') as config_file:
     config = json.load(config_file)
