@@ -20,4 +20,5 @@
   "text_log": text_log_channel_id,
   "log_channel": log_channel_id,
   "receipt_channel": receipt_channel_id,
+  "campaign_action_channel": website_action_request_channel_id,
 }

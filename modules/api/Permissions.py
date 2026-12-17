@@ -1,28 +1,48 @@
 import functools
+import inspect
 import json
 from enum import IntEnum
 
 from fastapi import status
 
-from DNDBot import DNDBot
 
-
-def permissions(permissions_value: 'Permissions'):
+def permissions(permissions_value: 'Permissions', owner_check=None):
+    """
+    Requires the endpoint to take `caller: Caller = Depends(get_caller)`. Allows the request if any of these hold:
+    - the caller's API token has the required permission bits
+    - the caller is a Discord user with an officer/admin/developer role
+    - owner_check(identity, **endpoint_kwargs) returns True, e.g. the caller is the campaign's DM
+    owner_check may be sync or async.
+    """
     def decorator(func):
         @functools.wraps(func)
         async def wrapper_decorator(*args, **kwargs):
-            token = kwargs.get("auth", "")
-            permissions_level = check_authorization(token)
-            print(token, permissions_level, permissions_value, permissions_level & permissions_value)
-            if permissions_level & permissions_value == 0:
-                response = kwargs.get("response", None)
-                if response is not None:
-                    response.status_code = status.HTTP_401_UNAUTHORIZED
-                return json.dumps({"error": "Unauthorized"})
-            return await func(*args, **kwargs)
+            if await is_allowed(permissions_value, owner_check, kwargs):
+                return await func(*args, **kwargs)
+            response = kwargs.get("response", None)
+            if response is not None:
+                response.status_code = status.HTTP_401_UNAUTHORIZED
+            return json.dumps({"error": "Unauthorized"})
 
         return wrapper_decorator
     return decorator
+
+
+async def is_allowed(permissions_value: 'Permissions', owner_check, kwargs: dict) -> bool:
+    caller = kwargs["caller"]
+    if caller.permissions & permissions_value:
+        return True
+    identity = caller.identity
+    if identity is None:
+        return False
+    if identity.staff:
+        return True
+    if owner_check is None:
+        return False
+    result = owner_check(identity, **kwargs)
+    if inspect.isawaitable(result):
+        result = await result
+    return bool(result)
 
 
 class Permissions(IntEnum):
@@ -34,10 +54,3 @@ class Permissions(IntEnum):
     USER_WRITE = 0b10000
     USER_CREATE = 0b100000
     FULL = 0b11111111
-
-
-def check_authorization(auth: str) -> int:
-    user = DNDBot.instance.db.execute("SELECT * FROM authorized_users WHERE token=?", (auth,)).fetchone()
-    if user is not None:
-        return user["permissions"]
-    return 0

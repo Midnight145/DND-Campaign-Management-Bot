@@ -2,14 +2,14 @@ import dataclasses
 import datetime
 import re
 import typing
-from typing import TYPE_CHECKING, Callable, Awaitable
+from typing import TYPE_CHECKING
 
 import discord
 from discord.ext import commands
 
 from . import CampaignInfo
 from .Strings import Confirmation, Error
-from .api.CampaignActionHandler import ActionHandler
+from modules.api import actions
 
 if TYPE_CHECKING:  # TYPE_CHECKING is always false, allows for type hinting without circular import
     # noinspection PyUnusedImports
@@ -145,7 +145,7 @@ class CampaignReactionHandler(commands.Cog):
                 print("DM receipt denied")
                 await message.delete()
 
-        if channel.id == self.bot.config["campaign_action_channel"]:
+        if channel.id == actions.request_channel_id(self.bot):
             success = await self.handle_campaign_action(message, payload)
             if success is None:
                 return
@@ -351,31 +351,26 @@ class CampaignReactionHandler(commands.Cog):
 
     async def handle_campaign_action(self, message: discord.Message, payload: discord.RawReactionActionEvent) -> typing.Optional[bool]:
         """
-        Handles campaign actions retrieved from the API
+        Approves or denies a website action request (see modules/api/actions.py) when an officer reacts to it
         :param message: Message retrieved from payload
         :param payload: Reaction payload
-        :return: Whether the action was successful or not
+        :return: None if the message isn't a pending request or the reaction isn't a decision, otherwise whether the
+                 request was resolved successfully
         """
-        async with self.bot.mutex:
-            if not message.embeds:
-                return False
-            embed = message.embeds[0]
-            reactor = message.guild.get_member(payload.user_id)
-            if self.bot.config["admin_role"] not in [role.id for role in reactor.roles]:
-                return False
-            if "submission" in embed.title.lower():
-                return
-            if payload.emoji == "❌":
-                await message.delete()
-                return True
-            elif payload.emoji == "✅":
-                regex = re.compile(r"(\w+) \w+$")  # hacky way to get the action from the title
-                action = regex.search(embed.title).group(1).lower()
-                campaign_name = embed.fields[3].value
-                campaign = self.bot.CampaignSQLHelper.select_campaign(campaign_name)
-                func: Callable[['DNDBot', discord.TextChannel, int, discord.Embed], Awaitable[bool]] = (
-                    getattr(ActionHandler, action))  # wow, this is a hack
-                return await func(self.bot, message.channel, campaign.id, embed)
+        request = self.bot.db.execute("SELECT id FROM action_requests WHERE message_id = ? AND status = 'pending'",
+                                      (message.id,)).fetchone()
+        if request is None or payload.emoji.name not in ("✅", "❌"):
+            return None
+        staff_roles = {self.bot.config[key] for key in ("officer_role", "admin_role", "developer_role")
+                       if key in self.bot.config}
+        if not any(role.id in staff_roles for role in payload.member.roles):
+            return False
+        try:
+            await actions.resolve_request(self.bot, request["id"], payload.emoji.name == "✅", payload.user_id)
+            return None  # resolve_request already edited the message
+        except Exception as e:
+            await message.channel.send(f"Failed to process request #{request['id']}: {e}")
+            return None
 
 
 async def setup(bot):
